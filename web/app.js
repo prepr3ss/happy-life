@@ -60,6 +60,7 @@
     recommendations: { generated_at: null, count: 0, items: [] },
   };
   let suppressClickUntil = 0;
+  let whatsappPoll = null;
 
   const $ = (id) => document.getElementById(id);
   const escapeHtml = (value) =>
@@ -1123,15 +1124,150 @@
     }
   }
 
+  function stopWhatsAppPolling() {
+    if (whatsappPoll) {
+      clearInterval(whatsappPoll);
+      whatsappPoll = null;
+    }
+  }
+
+  function startWhatsAppPolling() {
+    if (whatsappPoll) return;
+    whatsappPoll = setInterval(() => loadWhatsAppStatus(), 3000);
+  }
+
+  function setConnTab(tab) {
+    document.querySelectorAll(".conn-tab").forEach((button) => {
+      button.classList.toggle("active", button.dataset.connTab === tab);
+    });
+    $("connGoogle").classList.toggle("hidden", tab !== "google");
+    $("connWhatsapp").classList.toggle("hidden", tab !== "whatsapp");
+    $("connInferhub").classList.toggle("hidden", tab !== "inferhub");
+    stopWhatsAppPolling();
+    if (tab === "google") {
+      loadGoogleStatus();
+    } else if (tab === "whatsapp") {
+      loadWhatsAppStatus();
+      startWhatsAppPolling();
+    } else if (tab === "inferhub") {
+      loadInferHubStatus();
+    }
+  }
+
   function openGoogleModal() {
     $("googleModal").classList.add("open");
     $("googleModal").setAttribute("aria-hidden", "false");
-    loadGoogleStatus();
+    setConnTab("google");
   }
 
   function closeGoogleModal() {
+    stopWhatsAppPolling();
     $("googleModal").classList.remove("open");
     $("googleModal").setAttribute("aria-hidden", "true");
+  }
+
+  function renderWhatsAppStatus(status) {
+    if (!status.running) {
+      $("waStatus").innerHTML = `WPPConnect is not reachable.<br><span class="cell-muted">${escapeHtml(status.error || "Start the WPPConnect service.")}</span>`;
+      $("waQrWrap").classList.add("hidden");
+      return;
+    }
+    if (status.connected) {
+      $("waStatus").innerHTML = `Connected · session <strong>${escapeHtml(status.session || "")}</strong>`;
+      $("waQrWrap").classList.add("hidden");
+      stopWhatsAppPolling();
+      return;
+    }
+    $("waStatus").innerHTML = status.qrcode
+      ? "Waiting for QR scan. Open WhatsApp → Linked devices → Link a device."
+      : `State: <strong>${escapeHtml(status.state || "CLOSED")}</strong>. Click Start / Show QR.`;
+    if (status.qrcode) {
+      $("waQr").src = status.qrcode;
+      $("waQrWrap").classList.remove("hidden");
+    } else {
+      $("waQrWrap").classList.add("hidden");
+    }
+  }
+
+  async function loadWhatsAppStatus() {
+    if (location.protocol === "file:") {
+      $("waStatus").textContent = "Open the dashboard through the server to connect WhatsApp.";
+      return;
+    }
+    try {
+      const response = await fetch("/api/whatsapp/status", { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      renderWhatsAppStatus(await response.json());
+    } catch (error) {
+      $("waStatus").textContent = "Could not load WhatsApp status.";
+    }
+  }
+
+  async function whatsAppAction(path, message) {
+    $("waMessage").textContent = message;
+    try {
+      const response = await fetch(path, { method: "POST" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
+      $("waMessage").textContent = "";
+      renderWhatsAppStatus(payload);
+      if (!payload.connected) startWhatsAppPolling();
+    } catch (error) {
+      $("waMessage").textContent = error.message;
+    }
+  }
+
+  function renderInferHubStatus(status) {
+    const lines = [];
+    if (status.configured) {
+      lines.push(`Configured · <strong>${escapeHtml(status.masked_key || "")}</strong> · ${escapeHtml(status.model || "")}`);
+    } else {
+      lines.push("Not configured. Add an InferHub API key.");
+    }
+    lines.push(`Base URL: ${escapeHtml(status.base_url || "")}`);
+    lines.push(`Key source: ${escapeHtml(status.key_source || "none")}`);
+    $("ihStatus").innerHTML = lines.join("<br>");
+    if (status.base_url) $("ihBase").value = status.base_url;
+    if (status.model) $("ihModel").value = status.model;
+  }
+
+  async function loadInferHubStatus() {
+    if (location.protocol === "file:") {
+      $("ihStatus").textContent = "Open the dashboard through the server to connect InferHub.";
+      return;
+    }
+    try {
+      const response = await fetch("/api/inferhub/status", { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      renderInferHubStatus(await response.json());
+    } catch (error) {
+      $("ihStatus").textContent = "Could not load InferHub status.";
+    }
+  }
+
+  async function saveInferHub() {
+    $("ihSave").disabled = true;
+    $("ihMessage").textContent = "Testing connection...";
+    try {
+      const response = await fetch("/api/inferhub/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          api_key: $("ihKey").value,
+          base_url: $("ihBase").value,
+          model: $("ihModel").value,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
+      $("ihKey").value = "";
+      $("ihMessage").textContent = "Saved. LLM drafting is active.";
+      renderInferHubStatus(payload);
+    } catch (error) {
+      $("ihMessage").textContent = error.message;
+    } finally {
+      $("ihSave").disabled = false;
+    }
   }
 
   async function checkGoogleSheet() {
@@ -1364,6 +1500,13 @@
     });
     $("googleCheck").addEventListener("click", checkGoogleSheet);
     $("googleConnect").addEventListener("click", connectGoogleSheet);
+    document.querySelectorAll(".conn-tab").forEach((tab) => {
+      tab.addEventListener("click", () => setConnTab(tab.dataset.connTab));
+    });
+    $("waStart").addEventListener("click", () => whatsAppAction("/api/whatsapp/start", "Starting WhatsApp..."));
+    $("waClose").addEventListener("click", () => whatsAppAction("/api/whatsapp/close", "Disconnecting..."));
+    $("waLogout").addEventListener("click", () => whatsAppAction("/api/whatsapp/logout", "Logging out..."));
+    $("ihSave").addEventListener("click", saveInferHub);
     $("googleStatus").addEventListener("click", (event) => {
       const button = event.target.closest("[data-google-copy]");
       if (!button) return;

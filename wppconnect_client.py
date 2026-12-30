@@ -85,8 +85,24 @@ class WppConnectClient:
             return None
         return response.json()
 
-    def status(self) -> Any:
+    def session_state(self) -> Any:
         return self._request("GET", f"/api/{quote(self.session_name)}/status-session")
+
+    def start_session(self) -> Any:
+        return self._request(
+            "POST",
+            f"/api/{quote(self.session_name)}/start-session",
+            json={"waitQrCode": False},
+        )
+
+    def close_session(self) -> Any:
+        return self._request("POST", f"/api/{quote(self.session_name)}/close-session")
+
+    def logout_session(self) -> Any:
+        return self._request("POST", f"/api/{quote(self.session_name)}/logout-session")
+
+    def status(self) -> Any:
+        return self.session_state()
 
     def all_chats(self) -> list[dict[str, Any]]:
         return self._as_list(

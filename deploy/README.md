@@ -103,6 +103,18 @@ sudo chown root:happy-life /etc/happy-life/whatsapp.env
 sudo chmod 640 /etc/happy-life/whatsapp.env
 ```
 
+The dashboard server needs the same WPPConnect secret to proxy WhatsApp status and QR requests. Create:
+
+```bash
+sudo sh -c 'cat > /etc/happy-life/dashboard.env <<EOF
+WPPCONNECT_BASE_URL=http://127.0.0.1:21465
+WPPCONNECT_SESSION=allianz
+WPPCONNECT_SECRET=THE_SAME_SECRET_KEY
+EOF'
+sudo chown root:happy-life /etc/happy-life/dashboard.env
+sudo chmod 640 /etc/happy-life/dashboard.env
+```
+
 Do not commit `.env`, `tokens/`, or `userDataDir/`.
 
 ## 5. Cloudflare Tunnel
@@ -158,6 +170,8 @@ sudo chmod 640 /etc/happy-life/recommendations.env
 
 The daily timer writes `data/recommendations.json`. The dashboard **Follow-up** tab reads it. No messages are sent automatically.
 
+You can also configure InferHub from **Connections → InferHub** in the dashboard. The UI tests the key and writes `data/inferhub.json`; the environment file is optional. Saved UI config takes precedence over environment variables.
+
 Check:
 
 ```bash
@@ -206,4 +220,4 @@ History depth depends on what WhatsApp Web makes available. If it is incomplete,
 - The dashboard never sends messages to prospects in this design.
 - Do not expose WPPConnect port `21465`.
 - Keep Cloudflare Access enabled for the dashboard hostname.
-- Back up `whatsapp/tokens`, `whatsapp/userDataDir`, `data/crm.sqlite`, `data/followups.json`, and Google credentials.
+- Back up `whatsapp/tokens`, `whatsapp/userDataDir`, `data/crm.sqlite`, `data/followups.json`, `data/inferhub.json`, `config.google.json`, and Google credentials.

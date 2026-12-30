@@ -3,9 +3,25 @@ from __future__ import annotations
 import json
 import os
 import re
+from pathlib import Path
 from typing import Any
 
 import requests
+
+BASE_DIR = Path(__file__).resolve().parent
+CONFIG_PATH = BASE_DIR / "data" / "inferhub.json"
+
+
+def load_saved_config(path: Path = CONFIG_PATH) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    return {key: str(value) for key, value in payload.items() if value}
 
 
 class InferHubClient:
@@ -16,14 +32,47 @@ class InferHubClient:
         model: str | None = None,
         timeout: int = 60,
     ) -> None:
-        self.api_key = api_key or os.environ.get("INFERHUB_API_KEY", "")
-        self.base_url = (base_url or os.environ.get("INFERHUB_BASE_URL", "https://api.inferhub.dev/v1")).rstrip("/")
-        self.model = model or os.environ.get("INFERHUB_MODEL", "alicn/deepseek-v4.1-flash-1017")
+        saved = load_saved_config()
+        self.api_key = api_key or saved.get("api_key") or os.environ.get("INFERHUB_API_KEY", "")
+        self.base_url = (
+            base_url
+            or saved.get("base_url")
+            or os.environ.get("INFERHUB_BASE_URL")
+            or "https://api.inferhub.dev/v1"
+        ).rstrip("/")
+        self.model = (
+            model
+            or saved.get("model")
+            or os.environ.get("INFERHUB_MODEL")
+            or "alicn/deepseek-v4.1-flash-1017"
+        )
         self.timeout = timeout
 
     @property
     def enabled(self) -> bool:
         return bool(self.api_key)
+
+    def test(self) -> bool:
+        if not self.enabled:
+            return False
+        try:
+            response = requests.post(
+                f"{self.base_url}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": self.model,
+                    "temperature": 0,
+                    "max_tokens": 5,
+                    "messages": [{"role": "user", "content": "Reply with OK."}],
+                },
+                timeout=30,
+            )
+        except requests.RequestException:
+            return False
+        return response.status_code < 400
 
     def draft(self, context: dict[str, Any]) -> dict[str, str] | None:
         if not self.enabled:

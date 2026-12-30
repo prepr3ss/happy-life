@@ -57,8 +57,10 @@ happy-life/
   message_store.py            SQLite WhatsApp message store
   wppconnect_webhook.py       inbound WPPConnect webhook parser
   wppconnect_client.py        read-only WPPConnect history client
+  whatsapp_connection.py      WhatsApp status/session/QR proxy
   backfill_whatsapp.py        historical chat backfill job
   inferhub_client.py          InferHub OpenAI-compatible client
+  inferhub_connect.py         InferHub key status/test/save
   recommendations.py          follow-up candidate scoring and drafting
   generate_recommendations.py daily recommendation JSON generator
   requirements-whatsapp.txt   Python WhatsApp client dependency
@@ -88,6 +90,7 @@ happy-life/
     test_whatsapp.py
     test_recommendations.py
     test_google_connect.py
+    test_connections.py
   scripts/
     build.ps1
     serve.ps1
@@ -272,6 +275,56 @@ On phone/iPad, the table scrolls horizontally. The **Actions** button is in the 
 - Back up `data/followups.json` if you need a separate follow-up history.
 - If the dashboard shows “Saved locally. Server sync failed.”, the server is old or not reachable. Restart `serve.py` and retry.
 
+## Connections modal
+
+The top-bar **Connections** button has three tabs.
+
+### Google Sheet
+
+- Paste Sheet URL
+- Check service-account access
+- List worksheets
+- Show/copy the service-account email
+- Save the selected worksheet
+- See last build status
+
+### WhatsApp
+
+- Show WPPConnect status
+- Start the session
+- Display the pairing QR in the dashboard
+- Poll status until connected
+- Disconnect or log out
+- No send-message action
+
+The dashboard server proxies these endpoints:
+
+```text
+GET  /api/whatsapp/status
+POST /api/whatsapp/start
+POST /api/whatsapp/close
+POST /api/whatsapp/logout
+```
+
+The dashboard needs `WPPCONNECT_SECRET` from `/etc/happy-life/dashboard.env`. WPPConnect itself stays on `127.0.0.1:21465`.
+
+### InferHub
+
+- Show configured/not configured status
+- Enter API key
+- Set base URL and model
+- Test the key with a small completion
+- Save the configuration server-side
+- Show only a masked key after saving
+
+Stored at:
+
+```text
+data/inferhub.json
+```
+
+Git-ignored, with restrictive permissions on Linux. Environment variables remain supported; saved UI config takes precedence. The key is never returned to the browser after saving.
+
 ## Connect Google Forms responses
 
 Google Forms stores responses in a Google Sheet. The dashboard can read that sheet directly with a Google service account, so you no longer need to download Excel manually.
@@ -295,7 +348,7 @@ The service account has already been validated:
 
 The dashboard has a **Google Sheet** button in the top bar.
 
-1. Click **Google Sheet**.
+1. Click **Connections → Google Sheet**.
 2. Paste the Google Sheet URL.
 3. Click **Check access**.
 4. If access fails, copy the service-account email shown in the modal and share the Sheet with it as **Viewer**.
@@ -1038,7 +1091,7 @@ python build_dashboard.py --outlier-cap 20000000
 python -m unittest discover -s tests -v
 ```
 
-Current coverage: 47 unit tests for money parsing, phone normalization/validity, health classification, occupation mapping, date parsing, Google Sheets adapter behavior, sheet URL parsing, stable follow-up keys, follow-up API validation/storage, WhatsApp parsing/storage, recommendations, Google Sheet connection, and scoring thresholds.
+Current coverage: 52 unit tests for money parsing, phone normalization/validity, health classification, occupation mapping, date parsing, Google Sheets adapter behavior, sheet URL parsing, stable follow-up keys, follow-up API validation/storage, WhatsApp parsing/storage, WhatsApp connection status, InferHub connection storage, recommendations, Google Sheet connection, and scoring thresholds.
 
 Browser-level QA (requires Playwright and Chrome/Edge; the script uses the installed browser, so `playwright install` is not required):
 

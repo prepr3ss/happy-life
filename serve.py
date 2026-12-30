@@ -16,7 +16,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 import google_sheet_connect
+import inferhub_connect
 import message_store
+import whatsapp_connection
 import wppconnect_webhook
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -177,6 +179,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(google_sheet_connect.connection_status())
             return
 
+        if path == "/api/whatsapp/status":
+            if not self.require_auth():
+                return
+            self.send_json(whatsapp_connection.status())
+            return
+
+        if path == "/api/inferhub/status":
+            if not self.require_auth():
+                return
+            self.send_json(inferhub_connect.status())
+            return
+
         if path == "/api/recommendations":
             if not self.require_auth():
                 return
@@ -255,6 +269,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.handle_google_connect(path)
             return
 
+        if path in ("/api/whatsapp/start", "/api/whatsapp/close", "/api/whatsapp/logout"):
+            if not self.require_auth():
+                return
+            action = path.rsplit("/", 1)[-1]
+            handler = {
+                "start": whatsapp_connection.start,
+                "close": whatsapp_connection.close,
+                "logout": whatsapp_connection.logout,
+            }[action]
+            self.send_json(handler())
+            return
+
+        if path == "/api/inferhub/connect":
+            self.handle_inferhub_connect()
+            return
+
         if path != "/api/followups":
             self.send_text("Not found.\n", 404)
             return
@@ -288,6 +318,38 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
         self.send_json({"ok": True, "followup": entry})
+
+    def handle_inferhub_connect(self) -> None:
+        if not self.require_auth():
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_json({"error": "Invalid Content-Length."}, 400)
+            return
+        if length <= 0:
+            self.send_json({"error": "Request body is required."}, 400)
+            return
+        if length > MAX_FOLLOWUP_BODY:
+            self.send_json({"error": "Request body is too large."}, 413)
+            return
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self.send_json({"error": "Invalid JSON."}, 400)
+            return
+
+        try:
+            result = inferhub_connect.save(
+                str(payload.get("api_key") or ""),
+                str(payload.get("base_url") or ""),
+                str(payload.get("model") or ""),
+            )
+            self.send_json({"ok": True, **result})
+        except inferhub_connect.InferHubConnectError as exc:
+            self.send_json({"error": str(exc)}, 400)
+        except Exception as exc:
+            self.send_json({"error": f"InferHub connection failed: {str(exc)[:300]}"}, 500)
 
     def handle_google_connect(self, path: str) -> None:
         if not self.require_auth():

@@ -153,7 +153,7 @@
           <button class="view-tab" type="button" data-view="followup">Follow-up</button>
         </div>
         <div class="topbar-actions">
-          <button id="googleSheetBtn" class="ghost-btn" type="button">Google Sheet</button>
+          <button id="googleSheetBtn" class="ghost-btn" type="button">Connections</button>
           <button id="refreshBtn" class="ghost-btn" type="button" title="Reload after syncing Google Sheets">Refresh data</button>
           <button id="exportBtn" class="primary-btn" type="button">Export CSV</button>
         </div>
@@ -297,25 +297,60 @@
     <div class="modal">
       <div class="modal-head">
         <div>
-          <p class="eyebrow">Data source</p>
-          <h2>Connect Google Sheet</h2>
+          <p class="eyebrow">Integrations</p>
+          <h2>Connections</h2>
         </div>
         <button id="googleClose" class="icon-btn" type="button" aria-label="Close">×</button>
       </div>
       <div class="modal-body">
-        <div id="googleStatus" class="google-status"></div>
-        <label class="field-label" for="googleSheetUrl">Google Sheet URL</label>
-        <input id="googleSheetUrl" class="input" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../edit">
-        <div class="modal-actions">
-          <button id="googleCheck" class="ghost-btn" type="button">Check access</button>
+        <div class="conn-tabs">
+          <button class="conn-tab active" type="button" data-conn-tab="google">Google Sheet</button>
+          <button class="conn-tab" type="button" data-conn-tab="whatsapp">WhatsApp</button>
+          <button class="conn-tab" type="button" data-conn-tab="inferhub">InferHub</button>
         </div>
-        <div id="googleWorksheetsWrap" class="hidden">
-          <label class="field-label" for="googleWorksheet">Worksheet</label>
-          <select id="googleWorksheet" class="input select"></select>
+
+        <div id="connGoogle" class="conn-panel">
+          <div id="googleStatus" class="google-status"></div>
+          <label class="field-label" for="googleSheetUrl">Google Sheet URL</label>
+          <input id="googleSheetUrl" class="input" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../edit">
+          <div class="modal-actions">
+            <button id="googleCheck" class="ghost-btn" type="button">Check access</button>
+          </div>
+          <div id="googleWorksheetsWrap" class="hidden">
+            <label class="field-label" for="googleWorksheet">Worksheet</label>
+            <select id="googleWorksheet" class="input select"></select>
+          </div>
+          <button id="googleConnect" class="primary-btn modal-submit" type="button" disabled>Connect sheet</button>
+          <p class="hint">Share the Google Sheet with the service-account email as <strong>Viewer</strong>. The service account key stays on the server.</p>
+          <div id="googleMessage" class="hint"></div>
         </div>
-        <button id="googleConnect" class="primary-btn modal-submit" type="button" disabled>Connect sheet</button>
-        <p class="hint">Share the Google Sheet with the service-account email as <strong>Viewer</strong>. The service account key stays on the server.</p>
-        <div id="googleMessage" class="hint"></div>
+
+        <div id="connWhatsapp" class="conn-panel hidden">
+          <div id="waStatus" class="google-status">Loading WhatsApp status...</div>
+          <div class="modal-actions">
+            <button id="waStart" class="ghost-btn" type="button">Start / Show QR</button>
+            <button id="waClose" class="ghost-btn" type="button">Disconnect</button>
+            <button id="waLogout" class="ghost-btn" type="button">Logout</button>
+          </div>
+          <div id="waQrWrap" class="qr-wrap hidden">
+            <img id="waQr" alt="WhatsApp QR code">
+          </div>
+          <div id="waMessage" class="hint"></div>
+          <p class="hint">Use a dedicated WhatsApp number. WPPConnect is unofficial and may carry account-restriction risk. No messages are sent from this dashboard.</p>
+        </div>
+
+        <div id="connInferhub" class="conn-panel hidden">
+          <div id="ihStatus" class="google-status">Loading InferHub status...</div>
+          <label class="field-label" for="ihKey">API key</label>
+          <input id="ihKey" class="input" type="password" placeholder="Leave blank to keep the existing key">
+          <label class="field-label" for="ihBase">Base URL</label>
+          <input id="ihBase" class="input" type="url" placeholder="https://api.inferhub.dev/v1">
+          <label class="field-label" for="ihModel">Model</label>
+          <input id="ihModel" class="input" type="text" placeholder="alicn/deepseek-v4.1-flash-1017">
+          <button id="ihSave" class="primary-btn modal-submit" type="button">Test &amp; save</button>
+          <p class="hint">The key is stored server-side and never returned to the browser after saving.</p>
+          <div id="ihMessage" class="hint"></div>
+        </div>
       </div>
     </div>
   </div>
