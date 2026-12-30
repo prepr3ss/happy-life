@@ -56,6 +56,9 @@ happy-life/
   wppconnect_webhook.py       inbound WPPConnect webhook parser
   wppconnect_client.py        read-only WPPConnect history client
   backfill_whatsapp.py        historical chat backfill job
+  inferhub_client.py          InferHub OpenAI-compatible client
+  recommendations.py          follow-up candidate scoring and drafting
+  generate_recommendations.py daily recommendation JSON generator
   requirements-whatsapp.txt   Python WhatsApp client dependency
   config.json                 default thresholds and scoring options
   dashboard.html              generated self-contained dashboard
@@ -77,9 +80,11 @@ happy-life/
     data_quality_report.csv   data-quality counts
     followups.json            runtime follow-up state (Git-ignored)
     crm.sqlite                runtime WhatsApp messages (Git-ignored)
+    recommendations.json      daily recommendation list (Git-ignored)
   tests/
     test_scoring.py
     test_whatsapp.py
+    test_recommendations.py
   scripts/
     build.ps1
     serve.ps1
@@ -113,6 +118,8 @@ happy-life/
       happy-life-whatsapp.service
       happy-life-google-sync.service
       happy-life-google-sync.timer
+      happy-life-recommendations.service
+      happy-life-recommendations.timer
       happy-life-cloudflared.service
 ```
 
@@ -894,7 +901,39 @@ python backfill_whatsapp.py --limit 10 --load-older
 
 History depth depends on what the linked WhatsApp Web session exposes. If it is incomplete, import a WhatsApp chat export separately.
 
-The backend inbox is implemented. The conversation and recommendation UI is the next phase.
+## Follow-up recommendations
+
+Generate the daily list:
+
+```powershell
+python generate_recommendations.py
+```
+
+Optional InferHub drafting:
+
+```text
+INFERHUB_API_KEY=...
+INFERHUB_BASE_URL=https://api.inferhub.dev/v1
+INFERHUB_MODEL=alicn/deepseek-v4.1-flash-1017
+```
+
+The dashboard has a **Follow-up** tab with:
+
+- recommendation cards
+- priority and reason
+- last message
+- editable suggested message
+- copy message
+- conversation drawer
+- mark followed up
+
+No WhatsApp messages are sent from the dashboard. You copy the message and send it manually.
+
+The systemd timer runs the recommendation job daily at 08:00 WIB:
+
+```text
+deploy/systemd/happy-life-recommendations.timer
+```
 
 ## VPS deployment without Docker
 
@@ -908,6 +947,8 @@ deploy/systemd/happy-life-dashboard.service
 deploy/systemd/happy-life-whatsapp.service
 deploy/systemd/happy-life-google-sync.service
 deploy/systemd/happy-life-google-sync.timer
+deploy/systemd/happy-life-recommendations.service
+deploy/systemd/happy-life-recommendations.timer
 deploy/systemd/happy-life-cloudflared.service
 ```
 
@@ -918,6 +959,7 @@ Services:
 | `happy-life-dashboard` | Python dashboard on `127.0.0.1:8000` |
 | `happy-life-whatsapp` | WPPConnect on `127.0.0.1:21465`, read-only usage |
 | `happy-life-google-sync.timer` | Rebuilds from Google Sheets every 2 minutes |
+| `happy-life-recommendations.timer` | Generates the daily follow-up list at 08:00 WIB |
 | `happy-life-cloudflared` | Exposes only the dashboard through Cloudflare Tunnel |
 
 WPPConnect is **not** exposed publicly. Pair WhatsApp through an SSH tunnel to the Manager UI:

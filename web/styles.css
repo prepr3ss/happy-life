@@ -845,6 +845,179 @@ tbody tr.followed-up .cell-name::before {
   transform: translateX(-50%) translateY(0);
 }
 
+.view-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.view-tab {
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.view-tab.active {
+  background: var(--ink);
+  color: #fff;
+}
+
+.hidden { display: none !important; }
+
+.followup-view { max-width: 1120px; }
+
+.rec-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.rec-hero h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.rec-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.rec-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.rec-kpi {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow);
+}
+
+.rec-kpi-label {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.rec-kpi-value {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.rec-list { display: grid; gap: 12px; }
+
+.rec-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+
+.rec-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.rec-name { font-size: 15px; font-weight: 800; }
+.rec-meta { margin-top: 3px; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+
+.rec-priority {
+  min-width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.rec-reason {
+  margin-bottom: 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--panel-soft);
+  padding: 8px 10px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.rec-last {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.rec-message {
+  min-height: 92px;
+  width: 100%;
+  resize: vertical;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.rec-card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.chat-list { display: grid; gap: 10px; }
+
+.chat-row { display: flex; }
+.chat-row.outbound { justify-content: flex-end; }
+
+.chat-bubble {
+  max-width: 82%;
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: #f2f4f7;
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chat-row.outbound .chat-bubble {
+  background: var(--accent-soft);
+}
+
+.chat-time {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.chat-row.outbound .chat-time { text-align: right; }
+
+.chat-empty {
+  padding: 28px 10px;
+  text-align: center;
+  color: var(--muted);
+}
+
 @media (max-width: 1280px) {
   .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -870,6 +1043,8 @@ tbody tr.followed-up .cell-name::before {
   .chart-card.wide { grid-column: span 1; }
   .chart-box, .chart-box.tall { height: 260px; }
   .topbar-copy h2 { font-size: 18px; }
+  .rec-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rec-hero { flex-direction: column; }
 }
 
 @media (max-width: 520px) {
@@ -877,6 +1052,11 @@ tbody tr.followed-up .cell-name::before {
   .topbar { flex-wrap: wrap; }
   .topbar-actions { width: 100%; }
   .primary-btn { width: 100%; }
+  .view-tabs { order: 5; width: 100%; }
+  .view-tab { flex: 1; }
   .detail-grid { grid-template-columns: 1fr; }
   .table-head { flex-direction: column; }
+  .rec-kpi-grid { grid-template-columns: 1fr 1fr; }
+  .rec-actions { width: 100%; }
+  .rec-actions .primary-btn { width: auto; }
 }

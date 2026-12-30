@@ -129,16 +129,38 @@ sudo cp /opt/happy-life/deploy/systemd/happy-life-dashboard.service /etc/systemd
 sudo cp /opt/happy-life/deploy/systemd/happy-life-whatsapp.service /etc/systemd/system/
 sudo cp /opt/happy-life/deploy/systemd/happy-life-google-sync.service /etc/systemd/system/
 sudo cp /opt/happy-life/deploy/systemd/happy-life-google-sync.timer /etc/systemd/system/
+sudo cp /opt/happy-life/deploy/systemd/happy-life-recommendations.service /etc/systemd/system/
+sudo cp /opt/happy-life/deploy/systemd/happy-life-recommendations.timer /etc/systemd/system/
 sudo cp /opt/happy-life/deploy/systemd/happy-life-cloudflared.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now happy-life-dashboard happy-life-whatsapp happy-life-cloudflared happy-life-google-sync.timer
+sudo systemctl enable --now happy-life-dashboard happy-life-whatsapp happy-life-cloudflared happy-life-google-sync.timer happy-life-recommendations.timer
 ```
+
+Set the VPS timezone so 08:00 means WIB:
+
+```bash
+sudo timedatectl set-timezone Asia/Jakarta
+```
+
+Configure InferHub for recommendation drafting:
+
+```bash
+sudo sh -c 'cat > /etc/happy-life/recommendations.env <<EOF
+INFERHUB_API_KEY=YOUR_KEY
+INFERHUB_BASE_URL=https://api.inferhub.dev/v1
+INFERHUB_MODEL=alicn/deepseek-v4.1-flash-1017
+EOF'
+sudo chown root:happy-life /etc/happy-life/recommendations.env
+sudo chmod 640 /etc/happy-life/recommendations.env
+```
+
+The daily timer writes `data/recommendations.json`. The dashboard **Follow-up** tab reads it. No messages are sent automatically.
 
 Check:
 
 ```bash
 systemctl status happy-life-dashboard happy-life-whatsapp happy-life-cloudflared
-systemctl list-timers happy-life-google-sync.timer
+systemctl list-timers happy-life-google-sync.timer happy-life-recommendations.timer
 curl -fsS http://127.0.0.1:8000/health
 curl -fsS http://127.0.0.1:21465/healthz
 ```

@@ -56,6 +56,8 @@
     followups: loadLocalFollowups(),
     selectedKey: null,
     contextKey: null,
+    view: "leads",
+    recommendations: { generated_at: null, count: 0, items: [] },
   };
   let suppressClickUntil = 0;
 
@@ -830,6 +832,7 @@
   function openDrawer(id) {
     const row = state.filtered.find((item) => item.id === id) || enrich(ROWS.find((item) => item.id === id) || {});
     if (!row.id) return;
+    closeConversation();
     state.selectedKey = row.key;
     const risk = row._risk;
     const link = phoneHref(row);
@@ -917,6 +920,166 @@
     state.selectedKey = null;
     $("detailDrawer").classList.remove("open");
     $("detailDrawer").setAttribute("aria-hidden", "true");
+    $("drawerBackdrop").classList.remove("open");
+  }
+
+  function showView(view) {
+    state.view = view;
+    document.querySelectorAll(".view-tab").forEach((tab) => {
+      tab.classList.toggle("active", tab.dataset.view === view);
+    });
+    $("leadsView").classList.toggle("hidden", view !== "leads");
+    $("followupView").classList.toggle("hidden", view !== "followup");
+    if (view === "followup") {
+      loadRecommendations();
+    } else {
+      requestAnimationFrame(() => {
+        Object.values(state.charts).forEach((chart) => chart && chart.resize());
+      });
+    }
+  }
+
+  function recKpi(label, value) {
+    return `<article class="rec-kpi"><div class="rec-kpi-label">${escapeHtml(label)}</div><div class="rec-kpi-value">${escapeHtml(String(value))}</div></article>`;
+  }
+
+  async function loadRecommendations() {
+    if (location.protocol === "file:") {
+      state.recommendations = { generated_at: null, count: 0, items: [] };
+      renderRecommendations("Open the dashboard through the server to load recommendations.");
+      return;
+    }
+    try {
+      const response = await fetch("/api/recommendations", { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      state.recommendations = await response.json();
+      renderRecommendations();
+    } catch (error) {
+      state.recommendations = { generated_at: null, count: 0, items: [] };
+      renderRecommendations("Could not load recommendations.");
+    }
+  }
+
+  function recommendationCard(item) {
+    const key = escapeHtml(item.prospect_key || "");
+    const status = escapeHtml(item.status || "Cold");
+    const priority = Number(item.priority || 0);
+    const waiting = item.days_waiting === null || item.days_waiting === undefined ? "—" : `${item.days_waiting} hari`;
+    const last = item.last_message ? escapeHtml(String(item.last_message).slice(0, 160)) : "Belum ada pesan tersimpan.";
+    return `
+      <article class="rec-card" data-rec-item="${key}">
+        <div class="rec-card-head">
+          <div>
+            <div class="rec-name">${escapeHtml(item.name || "Unnamed prospect")}</div>
+            <div class="rec-meta">
+              <span class="status-pill status-${status}">${status}</span>
+              · ${escapeHtml(item.phone || "")} · ${escapeHtml(item.product || "Other")}
+              · menunggu ${escapeHtml(waiting)}
+            </div>
+          </div>
+          <div class="rec-priority" title="Priority">${priority}</div>
+        </div>
+        <div class="rec-reason">${escapeHtml(item.reason || "")}</div>
+        <div class="rec-last">Pesan terakhir: ${last}</div>
+        <textarea class="input rec-message" data-rec-message="${key}" rows="3">${escapeHtml(item.message || "")}</textarea>
+        <div class="rec-card-actions">
+          <button class="row-action" type="button" data-rec-action="copy" data-rec-key="${key}">Copy message</button>
+          <button class="row-action" type="button" data-rec-action="messages" data-rec-key="${key}">Messages</button>
+          <button class="row-action" type="button" data-rec-action="followup" data-rec-key="${key}">Mark followed up</button>
+        </div>
+      </article>`;
+  }
+
+  function renderRecommendations(note) {
+    const items = Array.isArray(state.recommendations.items) ? state.recommendations.items : [];
+    const generated = state.recommendations.generated_at
+      ? new Date(state.recommendations.generated_at).toLocaleString("id-ID")
+      : null;
+    $("recMeta").textContent = note || (generated ? `Generated ${generated} · ${items.length} recommendations` : "Belum ada rekomendasi.");
+    const awaiting = items.filter((item) => item.awaiting_reply).length;
+    const hot = items.filter((item) => item.status === "Hot").length;
+    const average = items.length
+      ? Math.round(items.reduce((sum, item) => sum + Number(item.priority || 0), 0) / items.length)
+      : 0;
+    $("recKpiGrid").innerHTML = [
+      recKpi("Recommendations", items.length),
+      recKpi("Awaiting reply", awaiting),
+      recKpi("Hot leads", hot),
+      recKpi("Avg priority", average),
+    ].join("");
+    $("recCopyAllBtn").disabled = !items.length;
+    $("recList").innerHTML = items.length
+      ? items.map(recommendationCard).join("")
+      : `<div class="card"><div class="empty">Belum ada rekomendasi. Jalankan <code>python generate_recommendations.py</code> atau tunggu daily timer.</div></div>`;
+  }
+
+  function findRecommendation(key) {
+    return (state.recommendations.items || []).find((item) => item.prospect_key === key);
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Copied");
+      return true;
+    } catch (error) {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      showToast(ok ? "Copied" : "Copy failed");
+      return ok;
+    }
+  }
+
+  function markRecommendationFollowed(item) {
+    if (!item || !item.prospect_key) return;
+    setFollowup(item.prospect_key, "followed_up", "Marked from recommendation");
+    state.recommendations.items = (state.recommendations.items || []).filter(
+      (candidate) => candidate.prospect_key !== item.prospect_key
+    );
+    state.recommendations.count = state.recommendations.items.length;
+    renderRecommendations();
+    showToast("Marked as followed up");
+  }
+
+  async function openConversation(phone, name) {
+    closeDrawer();
+    $("conversationName").textContent = name || phone || "Conversation";
+    $("conversationBody").innerHTML = `<div class="chat-empty">Memuat percakapan...</div>`;
+    $("conversationDrawer").classList.add("open");
+    $("conversationDrawer").setAttribute("aria-hidden", "false");
+    $("drawerBackdrop").classList.add("open");
+    if (location.protocol === "file:" || !phone) {
+      $("conversationBody").innerHTML = `<div class="chat-empty">Percakapan hanya tersedia melalui server.</div>`;
+      return;
+    }
+    try {
+      const response = await fetch(`/api/conversations/${encodeURIComponent(phone)}?limit=200`, { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const payload = await response.json();
+      const messages = Array.isArray(payload.messages) ? payload.messages : [];
+      $("conversationBody").innerHTML = messages.length
+        ? `<div class="chat-list">${messages.map((message) => `
+            <div class="chat-row ${message.direction === "outbound" ? "outbound" : "inbound"}">
+              <div>
+                <div class="chat-bubble">${escapeHtml(message.body || "[media]")}</div>
+                <div class="chat-time">${escapeHtml(message.created_at ? new Date(message.created_at).toLocaleString("id-ID") : "")}</div>
+              </div>
+            </div>`).join("")}</div>`
+        : `<div class="chat-empty">Belum ada pesan tersimpan untuk nomor ini.</div>`;
+    } catch (error) {
+      $("conversationBody").innerHTML = `<div class="chat-empty">Gagal memuat percakapan.</div>`;
+    }
+  }
+
+  function closeConversation() {
+    $("conversationDrawer").classList.remove("open");
+    $("conversationDrawer").setAttribute("aria-hidden", "true");
     $("drawerBackdrop").classList.remove("open");
   }
 
@@ -1083,6 +1246,38 @@
   }
 
   function bindEvents() {
+    document.querySelectorAll(".view-tab").forEach((tab) => {
+      tab.addEventListener("click", () => showView(tab.dataset.view));
+    });
+
+    $("recRefreshBtn").addEventListener("click", loadRecommendations);
+    $("recCopyAllBtn").addEventListener("click", () => {
+      const items = state.recommendations.items || [];
+      const areas = [...document.querySelectorAll("[data-rec-message]")];
+      const text = items.map((item, index) => {
+        const area = areas.find((node) => node.dataset.recMessage === item.prospect_key);
+        return `${index + 1}. ${item.name} (${item.phone})\n${area ? area.value : item.message || ""}`;
+      }).join("\n\n");
+      copyText(text);
+    });
+    $("recList").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-rec-action]");
+      if (!button) return;
+      const item = findRecommendation(button.dataset.recKey);
+      if (!item) return;
+      const action = button.dataset.recAction;
+      if (action === "copy") {
+        const area = [...document.querySelectorAll("[data-rec-message]")].find(
+          (node) => node.dataset.recMessage === item.prospect_key
+        );
+        copyText(area ? area.value : item.message || "");
+      } else if (action === "messages") {
+        openConversation(item.phone, item.name);
+      } else if (action === "followup") {
+        markRecommendationFollowed(item);
+      }
+    });
+
     $("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
 
     $("searchInput").addEventListener("input", (event) => {
@@ -1275,11 +1470,16 @@
     $("refreshBtn").addEventListener("click", () => location.reload());
     $("exportBtn").addEventListener("click", exportCsv);
     $("drawerClose").addEventListener("click", closeDrawer);
-    $("drawerBackdrop").addEventListener("click", closeDrawer);
+    $("conversationClose").addEventListener("click", closeConversation);
+    $("drawerBackdrop").addEventListener("click", () => {
+      closeDrawer();
+      closeConversation();
+    });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         hideRowMenu();
         closeDrawer();
+        closeConversation();
       }
     });
   }

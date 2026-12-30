@@ -21,6 +21,7 @@ import wppconnect_webhook
 BASE_DIR = Path(__file__).resolve().parent
 DASHBOARD_PATH = BASE_DIR / "dashboard.html"
 FOLLOWUPS_PATH = BASE_DIR / "data" / "followups.json"
+RECOMMENDATIONS_PATH = BASE_DIR / "data" / "recommendations.json"
 FOLLOWUP_LOCK = threading.Lock()
 FOLLOWUP_STATUSES = {"new", "contacted", "followed_up", "not_interested", "closed"}
 MAX_FOLLOWUP_BODY = 64 * 1024
@@ -167,6 +168,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if not self.require_auth():
                 return
             self.send_json(read_followups())
+            return
+
+        if path == "/api/recommendations":
+            if not self.require_auth():
+                return
+            if RECOMMENDATIONS_PATH.exists():
+                try:
+                    payload = json.loads(RECOMMENDATIONS_PATH.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    payload = {"generated_at": None, "count": 0, "items": []}
+            else:
+                payload = {"generated_at": None, "count": 0, "items": []}
+            self.send_json(payload)
             return
 
         if path == "/api/conversations":

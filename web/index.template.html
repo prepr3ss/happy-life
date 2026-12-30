@@ -148,12 +148,17 @@
           <h2>Lead Scoring Dashboard</h2>
           <p id="generatedAt"></p>
         </div>
+        <div class="view-tabs">
+          <button class="view-tab active" type="button" data-view="leads">Leads</button>
+          <button class="view-tab" type="button" data-view="followup">Follow-up</button>
+        </div>
         <div class="topbar-actions">
           <button id="refreshBtn" class="ghost-btn" type="button" title="Reload after syncing Google Sheets">Refresh data</button>
           <button id="exportBtn" class="primary-btn" type="button">Export CSV</button>
         </div>
       </header>
 
+      <div id="leadsView">
       <section class="kpi-grid" id="kpiGrid"></section>
 
       <section class="chart-grid">
@@ -244,6 +249,23 @@
           </div>
         </div>
       </section>
+      </div>
+
+      <section class="followup-view hidden" id="followupView">
+        <div class="rec-hero">
+          <div>
+            <p class="eyebrow">Daily list</p>
+            <h2>Rekomendasi Follow-up</h2>
+            <p class="table-sub" id="recMeta">Belum ada rekomendasi.</p>
+          </div>
+          <div class="rec-actions">
+            <button id="recRefreshBtn" class="ghost-btn" type="button">Refresh</button>
+            <button id="recCopyAllBtn" class="primary-btn" type="button">Copy all</button>
+          </div>
+        </div>
+        <div class="rec-kpi-grid" id="recKpiGrid"></div>
+        <div class="rec-list" id="recList"></div>
+      </section>
     </main>
   </div>
 
@@ -257,6 +279,17 @@
       <button id="drawerClose" class="icon-btn" type="button" aria-label="Close">×</button>
     </div>
     <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <aside class="drawer" id="conversationDrawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <p class="eyebrow">WhatsApp conversation</p>
+        <h2 id="conversationName">—</h2>
+      </div>
+      <button id="conversationClose" class="icon-btn" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="drawer-body" id="conversationBody"></div>
   </aside>
 
   <div class="row-menu" id="rowMenu" aria-hidden="true">

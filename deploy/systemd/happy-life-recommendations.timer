@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Happy Life follow-up recommendation list
+
+[Timer]
+OnCalendar=*-*-* 08:00:00
+Persistent=true
+Unit=happy-life-recommendations.service
+
+[Install]
+WantedBy=timers.target
