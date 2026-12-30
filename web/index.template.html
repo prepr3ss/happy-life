@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Insurance Lead Scoring Dashboard</title>
+  <style>/*__STYLES__*/</style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">IL</div>
+        <div class="brand-copy">
+          <h1>Insurance Leads</h1>
+          <p>Premium scoring dashboard</p>
+        </div>
+      </div>
+
+      <div class="sidebar-scroll">
+        <section class="filter-block">
+          <label class="field-label" for="searchInput">Search</label>
+          <input id="searchInput" class="input" type="search" placeholder="Name or phone...">
+        </section>
+
+        <section class="filter-block">
+          <label class="field-label">Response date</label>
+          <div class="field-row">
+            <input id="dateFrom" class="input" type="date">
+            <input id="dateTo" class="input" type="date">
+          </div>
+        </section>
+
+        <section class="filter-block">
+          <label class="field-label">Lead status</label>
+          <div class="chip-group" id="statusFilter">
+            <button class="chip active" data-status="All" type="button">All</button>
+            <button class="chip chip-hot" data-status="Hot" type="button">Hot</button>
+            <button class="chip chip-warm" data-status="Warm" type="button">Warm</button>
+            <button class="chip chip-cold" data-status="Cold" type="button">Cold</button>
+          </div>
+        </section>
+
+        <section class="filter-block">
+          <label class="field-label" for="productFilter">Insurance type</label>
+          <select id="productFilter" class="input select"></select>
+        </section>
+
+        <section class="filter-block">
+          <label class="field-label" for="coverageFilter">Coverage</label>
+          <select id="coverageFilter" class="input select"></select>
+        </section>
+
+        <section class="filter-block">
+          <label class="field-label" for="smokerFilter">Smoking</label>
+          <select id="smokerFilter" class="input select">
+            <option value="All">Any smoking status</option>
+            <option value="Smoker">Smoker</option>
+            <option value="Non-smoker">Non-smoker</option>
+            <option value="Unknown">Unknown</option>
+          </select>
+        </section>
+
+        <section class="filter-block">
+          <label class="field-label" for="historyFilter">Medical history</label>
+          <select id="historyFilter" class="input select">
+            <option value="All">Any medical history</option>
+            <option value="Has history">Has history</option>
+            <option value="Healthy">Healthy / no history</option>
+            <option value="Unknown">Unknown</option>
+          </select>
+        </section>
+
+        <section class="filter-block">
+          <label class="field-label" for="qualityFilter">Data quality</label>
+          <select id="qualityFilter" class="input select">
+            <option value="All">All records</option>
+            <option value="Needs review">Needs review</option>
+            <option value="Clean">Clean records</option>
+          </select>
+        </section>
+
+        <section class="filter-block">
+          <label class="field-label" for="followupFilter">Follow-up</label>
+          <select id="followupFilter" class="input select">
+            <option value="All">All follow-up states</option>
+            <option value="new">Not followed up</option>
+            <option value="contacted">Contacted</option>
+            <option value="followed_up">Followed up</option>
+            <option value="not_interested">Not interested</option>
+            <option value="closed">Closed</option>
+          </select>
+        </section>
+
+        <div class="divider"></div>
+
+        <section class="filter-block">
+          <div class="section-title">Lead thresholds</div>
+          <label class="field-label" for="warmMin">Warm minimum (Rp / month)</label>
+          <div class="threshold-row">
+            <input id="warmMin" class="input" type="number" min="50000" step="50000">
+            <input id="warmMinRange" class="range" type="range" min="100000" max="5000000" step="50000">
+          </div>
+          <label class="field-label" for="hotMin">Hot minimum (Rp / month)</label>
+          <div class="threshold-row">
+            <input id="hotMin" class="input" type="number" min="100000" step="50000">
+            <input id="hotMinRange" class="range" type="range" min="200000" max="10000000" step="50000">
+          </div>
+          <div class="preset-row">
+            <button class="preset" type="button" data-preset="conservative">Conservative</button>
+            <button class="preset" type="button" data-preset="balanced">Balanced</button>
+            <button class="preset" type="button" data-preset="aggressive">Aggressive</button>
+          </div>
+          <p class="hint" id="thresholdHint"></p>
+        </section>
+
+        <section class="filter-block">
+          <div class="section-title">Scoring options</div>
+          <label class="check"><input id="hotRequiresHealthy" type="checkbox"> Hot requires healthy / non-smoker</label>
+          <label class="check"><input id="dedupePhone" type="checkbox"> Unique prospects only (dedupe phone + name)</label>
+          <label class="check"><input id="capOutliers" type="checkbox"> Cap outlier budgets in potential</label>
+          <label class="field-label" for="riskScope">Risk scope</label>
+          <select id="riskScope" class="input select">
+            <option value="household">Household (any insured person)</option>
+            <option value="primary">Primary applicant only</option>
+          </select>
+          <label class="field-label" for="budgetMode">Budget mode</label>
+          <select id="budgetMode" class="input select">
+            <option value="midpoint">Midpoint of range</option>
+            <option value="low">Lower bound</option>
+            <option value="high">Upper bound</option>
+          </select>
+        </section>
+
+        <button id="resetConfig" class="reset-btn" type="button">Reset to recommended</button>
+      </div>
+
+      <div class="privacy-note">
+        Confidential. Contains PII and medical data. Protect this hostname with Cloudflare Access.
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <header class="topbar">
+        <button id="menuBtn" class="icon-btn" type="button" aria-label="Toggle filters">☰</button>
+        <div class="topbar-copy">
+          <h2>Lead Scoring Dashboard</h2>
+          <p id="generatedAt"></p>
+        </div>
+        <div class="topbar-actions">
+          <button id="refreshBtn" class="ghost-btn" type="button" title="Reload after syncing Google Sheets">Refresh data</button>
+          <button id="exportBtn" class="primary-btn" type="button">Export CSV</button>
+        </div>
+      </header>
+
+      <section class="kpi-grid" id="kpiGrid"></section>
+
+      <section class="chart-grid">
+        <article class="card chart-card">
+          <div class="card-head">
+            <h3>Lead distribution</h3>
+            <span class="card-note" id="statusNote"></span>
+          </div>
+          <div class="chart-box"><canvas id="statusChart"></canvas></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-head">
+            <h3>Monthly responses</h3>
+            <span class="card-note">Hot / Warm / Cold per month</span>
+          </div>
+          <div class="chart-box"><canvas id="trendChart"></canvas></div>
+        </article>
+        <article class="card chart-card wide">
+          <div class="card-head">
+            <h3>Occupation by lead status</h3>
+            <span class="card-note">Normalized job categories</span>
+          </div>
+          <div class="chart-box tall"><canvas id="occupationChart"></canvas></div>
+        </article>
+        <article class="card chart-card wide">
+          <div class="card-head">
+            <h3>Age group by lead status</h3>
+            <span class="card-note">Primary applicant age</span>
+          </div>
+          <div class="chart-box tall"><canvas id="ageChart"></canvas></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-head">
+            <h3>Insurance type</h3>
+            <span class="card-note">Product requested</span>
+          </div>
+          <div class="chart-box"><canvas id="productChart"></canvas></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-head">
+            <h3>Coverage type</h3>
+            <span class="card-note">Pribadi / Keluarga / Orang Tua</span>
+          </div>
+          <div class="chart-box"><canvas id="coverageChart"></canvas></div>
+        </article>
+      </section>
+
+      <section class="card table-card">
+        <div class="table-head">
+          <div>
+            <h3>Prospects <span class="count-badge" id="tableCount">0</span></h3>
+            <p class="table-sub" id="tableSub"></p>
+          </div>
+          <div class="table-tools">
+            <select id="pageSize" class="input select compact">
+              <option value="25">25 rows</option>
+              <option value="50">50 rows</option>
+              <option value="100">100 rows</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="prospectTable">
+            <thead>
+              <tr>
+                <th data-sort="response_date">Date</th>
+                <th data-sort="name">Name</th>
+                <th data-sort="phone">Phone / WA</th>
+                <th data-sort="product">Insurance type</th>
+                <th data-sort="coverage">Coverage</th>
+                <th data-sort="budget" class="align-right">Premium budget</th>
+                <th data-sort="status">Lead status</th>
+                <th data-sort="age" class="align-right">Age</th>
+                <th data-sort="occupation">Occupation</th>
+                <th data-sort="followup">Follow-up</th>
+                <th>Profile</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span id="pageInfo"></span>
+          <div class="pager">
+            <button id="prevPage" class="ghost-btn" type="button">Previous</button>
+            <button id="nextPage" class="ghost-btn" type="button">Next</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="detailDrawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <p class="eyebrow">Prospect detail</p>
+        <h2 id="drawerName">—</h2>
+      </div>
+      <button id="drawerClose" class="icon-btn" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <div class="row-menu" id="rowMenu" aria-hidden="true">
+    <button data-action="followed_up" type="button">Mark followed up</button>
+    <button data-action="contacted" type="button">Mark contacted</button>
+    <button data-action="not_interested" type="button">Not interested</button>
+    <button data-action="closed" type="button">Closed</button>
+    <div class="menu-sep"></div>
+    <button data-action="new" type="button">Clear follow-up</button>
+    <button data-action="detail" type="button">Open detail</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>/*__CHART_JS__*/</script>
+  <script>
+    window.DASHBOARD_DATA = __DASHBOARD_DATA__;
+  </script>
+  <script>/*__APP_JS__*/</script>
+</body>
+</html>

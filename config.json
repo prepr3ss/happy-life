@@ -1,0 +1,10 @@
+{
+  "warm_min": 500000,
+  "hot_min": 1000000,
+  "outlier_cap": 20000000,
+  "risk_scope": "household",
+  "budget_mode": "midpoint",
+  "dedupe_phone": false,
+  "hot_requires_healthy": true,
+  "cap_outliers": true
+}

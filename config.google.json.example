@@ -1,0 +1,5 @@
+{
+  "sheet_id": "REPLACE_WITH_GOOGLE_SHEET_ID",
+  "worksheet": "Form Responses 1",
+  "credentials_file": "credentials/google-service-account.json"
+}

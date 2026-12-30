@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+credentials/
+config.google.json
+cloudflared/config.yml
+cloudflared/*.json
+data/
+dashboard.html
+dashboard.html.tmp
+*.xlsx
+log/
+whatsapp/node_modules/
+whatsapp/tokens/
+whatsapp/userDataDir/
+*.log

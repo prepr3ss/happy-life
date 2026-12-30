@@ -1,0 +1,10 @@
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: C:/Users/REPLACE_WITH_WINDOWS_USER/.cloudflared/REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: leads.example.com
+    service: http://127.0.0.1:8000
+  - service: http_status:404
+
+warp-routing:
+  enabled: false
