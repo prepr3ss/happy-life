@@ -35,6 +35,8 @@ sudo -u happy-life /opt/happy-life/.venv/bin/pip install -r /opt/happy-life/requ
 
 Copy `config.google.json` and `credentials/google-service-account.json` from your machine with `scp`. These are Git-ignored.
 
+After deployment, users can also connect a Sheet from the dashboard **Google Sheet** button: paste the URL, share the Sheet with the service-account email as Viewer, choose a worksheet, and click Connect. The JSON key never leaves the server.
+
 ```bash
 sudo chown happy-life:happy-life /opt/happy-life/config.google.json
 sudo chown -R happy-life:happy-life /opt/happy-life/credentials

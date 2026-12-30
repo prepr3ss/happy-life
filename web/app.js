@@ -1083,6 +1083,113 @@
     $("drawerBackdrop").classList.remove("open");
   }
 
+  function googleEmailHtml(email) {
+    if (!email) return "";
+    return `<div class="google-email"><code>${escapeHtml(email)}</code><button class="row-action" type="button" data-google-copy="${escapeHtml(email)}">Copy</button></div>`;
+  }
+
+  function renderGoogleStatus(status) {
+    const parts = [];
+    if (status.configured) {
+      parts.push(`Connected to <strong>${escapeHtml(status.sheet_id || "")}</strong> · worksheet <strong>${escapeHtml(status.worksheet || "")}</strong>`);
+    } else {
+      parts.push("Not connected yet.");
+    }
+    parts.push(status.credentials_present ? "Server service-account key found." : "Server service-account key is missing. Contact the administrator.");
+    if (status.service_account_email) {
+      parts.push(`Share the Google Sheet as Viewer with:<br>${googleEmailHtml(status.service_account_email)}`);
+    }
+    if (status.last_build) {
+      const generated = status.last_build.generated_at ? new Date(status.last_build.generated_at).toLocaleString("id-ID") : "unknown";
+      parts.push(`Last build: ${escapeHtml(generated)} · ${escapeHtml(String(status.last_build.total_responses ?? "—"))} responses`);
+    }
+    $("googleStatus").innerHTML = parts.join("<br><br>");
+    if (status.configured && !$("googleSheetUrl").value) {
+      $("googleSheetUrl").value = `https://docs.google.com/spreadsheets/d/${status.sheet_id}/edit`;
+    }
+  }
+
+  async function loadGoogleStatus() {
+    if (location.protocol === "file:") {
+      $("googleStatus").textContent = "Open the dashboard through the server to connect Google Sheets.";
+      return;
+    }
+    try {
+      const response = await fetch("/api/google/status", { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      renderGoogleStatus(await response.json());
+    } catch (error) {
+      $("googleStatus").textContent = "Could not load Google connection status.";
+    }
+  }
+
+  function openGoogleModal() {
+    $("googleModal").classList.add("open");
+    $("googleModal").setAttribute("aria-hidden", "false");
+    loadGoogleStatus();
+  }
+
+  function closeGoogleModal() {
+    $("googleModal").classList.remove("open");
+    $("googleModal").setAttribute("aria-hidden", "true");
+  }
+
+  async function checkGoogleSheet() {
+    const url = $("googleSheetUrl").value.trim();
+    if (!url) {
+      showToast("Paste the Google Sheet URL first.");
+      return;
+    }
+    $("googleMessage").textContent = "Checking access...";
+    try {
+      const response = await fetch("/api/google/worksheets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
+      const select = $("googleWorksheet");
+      select.innerHTML = (payload.worksheets || []).map(
+        (name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`
+      ).join("");
+      $("googleWorksheetsWrap").classList.remove("hidden");
+      $("googleConnect").disabled = !(payload.worksheets || []).length;
+      $("googleMessage").textContent = "Access OK. Choose a worksheet and connect.";
+      await loadGoogleStatus();
+    } catch (error) {
+      $("googleWorksheetsWrap").classList.add("hidden");
+      $("googleConnect").disabled = true;
+      $("googleMessage").textContent = error.message;
+      await loadGoogleStatus();
+    }
+  }
+
+  async function connectGoogleSheet() {
+    const url = $("googleSheetUrl").value.trim();
+    const worksheet = $("googleWorksheet").value;
+    if (!url || !worksheet) {
+      showToast("Check access and choose a worksheet first.");
+      return;
+    }
+    $("googleConnect").disabled = true;
+    $("googleMessage").textContent = "Connecting...";
+    try {
+      const response = await fetch("/api/google/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, worksheet }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
+      $("googleMessage").textContent = "Connected. The dashboard will update on the next Google sync.";
+      await loadGoogleStatus();
+    } catch (error) {
+      $("googleMessage").textContent = error.message;
+      $("googleConnect").disabled = false;
+    }
+  }
+
   function csvEscape(value) {
     let text = value === null || value === undefined ? "" : String(value);
     if (/^[=+\-@]/.test(text.trim())) text = "'" + text;
@@ -1248,6 +1355,19 @@
   function bindEvents() {
     document.querySelectorAll(".view-tab").forEach((tab) => {
       tab.addEventListener("click", () => showView(tab.dataset.view));
+    });
+
+    $("googleSheetBtn").addEventListener("click", openGoogleModal);
+    $("googleClose").addEventListener("click", closeGoogleModal);
+    $("googleModal").addEventListener("click", (event) => {
+      if (event.target.id === "googleModal") closeGoogleModal();
+    });
+    $("googleCheck").addEventListener("click", checkGoogleSheet);
+    $("googleConnect").addEventListener("click", connectGoogleSheet);
+    $("googleStatus").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-google-copy]");
+      if (!button) return;
+      copyText(button.dataset.googleCopy || "");
     });
 
     $("recRefreshBtn").addEventListener("click", loadRecommendations);
@@ -1480,6 +1600,7 @@
         hideRowMenu();
         closeDrawer();
         closeConversation();
+        closeGoogleModal();
       }
     });
   }

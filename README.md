@@ -8,6 +8,7 @@ The dashboard classifies prospects into **Hot**, **Warm**, and **Cold** using co
 
 - Excel ETL with header-based sheet merging and timestamp deduplication.
 - Optional direct Google Sheets connector via a read-only service account.
+- In-dashboard Google Sheet connection modal for pasting a Sheet URL and choosing a worksheet.
 - Robust Indonesian budget parser (`rb`, `jt`, ranges, annual values, malformed decimals).
 - Phone normalization for domestic mobile, landline, and international numbers.
 - Free-text medical history classification.
@@ -52,6 +53,7 @@ These numbers change when thresholds or scoring options change.
 happy-life/
   build_dashboard.py          ETL, scoring, dashboard generator
   serve.py                    local HTTP server for Cloudflare Tunnel
+  google_sheet_connect.py     dashboard Google Sheet connection tool
   message_store.py            SQLite WhatsApp message store
   wppconnect_webhook.py       inbound WPPConnect webhook parser
   wppconnect_client.py        read-only WPPConnect history client
@@ -85,6 +87,7 @@ happy-life/
     test_scoring.py
     test_whatsapp.py
     test_recommendations.py
+    test_google_connect.py
   scripts/
     build.ps1
     serve.ps1
@@ -288,7 +291,30 @@ The service account has already been validated:
 - Active worksheet: `Form Responses 4`
 - Current responses: 586 (latest 2026-11-17)
 
-The only missing piece is the linked Google Sheet and its URL/ID.
+### Connect from the dashboard
+
+The dashboard has a **Google Sheet** button in the top bar.
+
+1. Click **Google Sheet**.
+2. Paste the Google Sheet URL.
+3. Click **Check access**.
+4. If access fails, copy the service-account email shown in the modal and share the Sheet with it as **Viewer**.
+5. Choose the worksheet.
+6. Click **Connect sheet**.
+
+The tool writes `config.google.json`; the existing Google sync task rebuilds the dashboard within 2 minutes.
+
+Users never handle the service-account JSON. The key stays on the server only. The tool can:
+
+- extract the Sheet ID from a URL
+- list worksheets
+- validate service-account access
+- save the chosen worksheet
+- show the exact service-account email to share with
+
+It cannot create a Google Cloud service account by itself; the administrator still creates the service account key once. Google Forms → **Link to Sheets** is also a Google Forms UI step because Forms does not expose a direct API to link responses to a spreadsheet.
+
+If you need users to connect their own Google accounts without sharing with a service account, that requires an OAuth consent flow instead of a service account.
 
 ### 1. Prepare the Google Sheet
 
@@ -1012,7 +1038,7 @@ python build_dashboard.py --outlier-cap 20000000
 python -m unittest discover -s tests -v
 ```
 
-Current coverage: 33 unit tests for money parsing, phone normalization/validity, health classification, occupation mapping, date parsing, Google Sheets adapter behavior, sheet URL parsing, stable follow-up keys, follow-up API validation/storage, and scoring thresholds.
+Current coverage: 47 unit tests for money parsing, phone normalization/validity, health classification, occupation mapping, date parsing, Google Sheets adapter behavior, sheet URL parsing, stable follow-up keys, follow-up API validation/storage, WhatsApp parsing/storage, recommendations, Google Sheet connection, and scoring thresholds.
 
 Browser-level QA (requires Playwright and Chrome/Edge; the script uses the installed browser, so `playwright install` is not required):
 

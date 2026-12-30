@@ -153,6 +153,7 @@
           <button class="view-tab" type="button" data-view="followup">Follow-up</button>
         </div>
         <div class="topbar-actions">
+          <button id="googleSheetBtn" class="ghost-btn" type="button">Google Sheet</button>
           <button id="refreshBtn" class="ghost-btn" type="button" title="Reload after syncing Google Sheets">Refresh data</button>
           <button id="exportBtn" class="primary-btn" type="button">Export CSV</button>
         </div>
@@ -291,6 +292,33 @@
     </div>
     <div class="drawer-body" id="conversationBody"></div>
   </aside>
+
+  <div class="modal-backdrop" id="googleModal" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">Data source</p>
+          <h2>Connect Google Sheet</h2>
+        </div>
+        <button id="googleClose" class="icon-btn" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="googleStatus" class="google-status"></div>
+        <label class="field-label" for="googleSheetUrl">Google Sheet URL</label>
+        <input id="googleSheetUrl" class="input" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../edit">
+        <div class="modal-actions">
+          <button id="googleCheck" class="ghost-btn" type="button">Check access</button>
+        </div>
+        <div id="googleWorksheetsWrap" class="hidden">
+          <label class="field-label" for="googleWorksheet">Worksheet</label>
+          <select id="googleWorksheet" class="input select"></select>
+        </div>
+        <button id="googleConnect" class="primary-btn modal-submit" type="button" disabled>Connect sheet</button>
+        <p class="hint">Share the Google Sheet with the service-account email as <strong>Viewer</strong>. The service account key stays on the server.</p>
+        <div id="googleMessage" class="hint"></div>
+      </div>
+    </div>
+  </div>
 
   <div class="row-menu" id="rowMenu" aria-hidden="true">
     <button data-action="followed_up" type="button">Mark followed up</button>

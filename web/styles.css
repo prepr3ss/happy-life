@@ -1018,6 +1018,81 @@ tbody tr.followed-up .cell-name::before {
   color: var(--muted);
 }
 
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 24, 40, 0.36);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 90;
+}
+
+.modal-backdrop.open { display: flex; }
+
+.modal {
+  width: min(560px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(16, 24, 40, 0.24);
+}
+
+.modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-head h2 { margin: 0; font-size: 18px; }
+
+.modal-body { padding: 18px 20px 22px; }
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.modal-submit { width: 100%; margin-top: 12px; }
+
+.modal-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.google-status {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-soft);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.google-status strong { color: var(--ink); }
+
+.google-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  word-break: break-all;
+}
+
+.google-email code {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 5px;
+  font-size: 11px;
+}
+
+.modal-body .field-label { margin-top: 12px; }
+
 @media (max-width: 1280px) {
   .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

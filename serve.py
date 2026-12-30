@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+import google_sheet_connect
 import message_store
 import wppconnect_webhook
 
@@ -170,6 +171,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(read_followups())
             return
 
+        if path == "/api/google/status":
+            if not self.require_auth():
+                return
+            self.send_json(google_sheet_connect.connection_status())
+            return
+
         if path == "/api/recommendations":
             if not self.require_auth():
                 return
@@ -244,6 +251,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.handle_whatsapp_webhook(parsed)
             return
 
+        if path in ("/api/google/worksheets", "/api/google/connect"):
+            self.handle_google_connect(path)
+            return
+
         if path != "/api/followups":
             self.send_text("Not found.\n", 404)
             return
@@ -277,6 +288,67 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
         self.send_json({"ok": True, "followup": entry})
+
+    def handle_google_connect(self, path: str) -> None:
+        if not self.require_auth():
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_json({"error": "Invalid Content-Length."}, 400)
+            return
+        if length <= 0:
+            self.send_json({"error": "Request body is required."}, 400)
+            return
+        if length > MAX_FOLLOWUP_BODY:
+            self.send_json({"error": "Request body is too large."}, 413)
+            return
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self.send_json({"error": "Invalid JSON."}, 400)
+            return
+
+        status = google_sheet_connect.connection_status()
+        email = status.get("service_account_email")
+        try:
+            if path == "/api/google/worksheets":
+                sheet_id = google_sheet_connect.extract_sheet_id(payload.get("url"))
+                if not sheet_id:
+                    raise google_sheet_connect.GoogleConnectError("Paste a Google Sheet URL or Sheet ID.")
+                worksheets = google_sheet_connect.list_worksheets(
+                    sheet_id, google_sheet_connect.credentials_path()
+                )
+                self.send_json(
+                    {
+                        "ok": True,
+                        "sheet_id": sheet_id,
+                        "worksheets": worksheets,
+                        "service_account_email": email,
+                    }
+                )
+                return
+            result = google_sheet_connect.connect_sheet(
+                str(payload.get("url") or ""),
+                str(payload.get("worksheet") or ""),
+            )
+            self.send_json({"ok": True, **result})
+        except google_sheet_connect.GoogleConnectError as exc:
+            self.send_json(
+                {
+                    "error": str(exc),
+                    "service_account_email": email,
+                },
+                400,
+            )
+        except Exception as exc:
+            self.send_json(
+                {
+                    "error": f"Google connection failed: {str(exc)[:300]}",
+                    "service_account_email": email,
+                },
+                500,
+            )
 
     def handle_whatsapp_webhook(self, parsed) -> None:
         if WEBHOOK_SECRET:
