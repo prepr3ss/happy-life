@@ -52,6 +52,11 @@ These numbers change when thresholds or scoring options change.
 happy-life/
   build_dashboard.py          ETL, scoring, dashboard generator
   serve.py                    local HTTP server for Cloudflare Tunnel
+  message_store.py            SQLite WhatsApp message store
+  wppconnect_webhook.py       inbound WPPConnect webhook parser
+  wppconnect_client.py        read-only WPPConnect history client
+  backfill_whatsapp.py        historical chat backfill job
+  requirements-whatsapp.txt   Python WhatsApp client dependency
   config.json                 default thresholds and scoring options
   dashboard.html              generated self-contained dashboard
   requirements.txt
@@ -71,8 +76,10 @@ happy-life/
     flagged_responses.csv     rows with data-quality flags
     data_quality_report.csv   data-quality counts
     followups.json            runtime follow-up state (Git-ignored)
+    crm.sqlite                runtime WhatsApp messages (Git-ignored)
   tests/
     test_scoring.py
+    test_whatsapp.py
   scripts/
     build.ps1
     serve.ps1
@@ -864,6 +871,30 @@ cloudflared tunnel run allianz-dashboard
 - If Python moves, rerun the task script with `-PythonwPath "..."`.
 - The installed cloudflared version is `2026.7.1`; `2026.10.7` is available. Upgrading is optional.
 - The tunnel returns 502 if the dashboard server is not running, so keep the server task enabled.
+
+## WhatsApp inbox (read-only)
+
+The WPPConnect service captures WhatsApp messages for prospects. It is read-only: the dashboard does not call WPPConnect send endpoints.
+
+Inbound flow:
+
+```text
+WPPConnect webhook
+  → POST /api/whatsapp/webhook
+  → data/crm.sqlite
+  → GET /api/conversations
+  → GET /api/conversations/{phone}
+```
+
+Backfill old history:
+
+```powershell
+python backfill_whatsapp.py --limit 10 --load-older
+```
+
+History depth depends on what the linked WhatsApp Web session exposes. If it is incomplete, import a WhatsApp chat export separately.
+
+The backend inbox is implemented. The conversation and recommendation UI is the next phase.
 
 ## VPS deployment without Docker
 

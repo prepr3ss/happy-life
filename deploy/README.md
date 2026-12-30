@@ -30,6 +30,7 @@ sudo apt install -y python3 python3-venv python3-pip git curl unzip
 sudo -u happy-life python3 -m venv /opt/happy-life/.venv
 sudo -u happy-life /opt/happy-life/.venv/bin/pip install -r /opt/happy-life/requirements.txt
 sudo -u happy-life /opt/happy-life/.venv/bin/pip install -r /opt/happy-life/requirements-google.txt
+sudo -u happy-life /opt/happy-life/.venv/bin/pip install -r /opt/happy-life/requirements-whatsapp.txt
 ```
 
 Copy `config.google.json` and `credentials/google-service-account.json` from your machine with `scp`. These are Git-ignored.
@@ -158,7 +159,23 @@ http://127.0.0.1:21465/manager/
 
 Create session `allianz`, scan the QR with the dedicated WhatsApp number, and wait for connected status.
 
-## 8. Important limitations
+## 8. Backfill old messages
+
+After the session is connected, run a small batch first:
+
+```bash
+sudo -u happy-life bash -lc 'set -a; . /etc/happy-life/whatsapp.env; set +a; /opt/happy-life/.venv/bin/python /opt/happy-life/backfill_whatsapp.py --limit 10 --load-older'
+```
+
+If that works, run more prospects with a delay:
+
+```bash
+sudo -u happy-life bash -lc 'set -a; . /etc/happy-life/whatsapp.env; set +a; /opt/happy-life/.venv/bin/python /opt/happy-life/backfill_whatsapp.py --sleep 1'
+```
+
+History depth depends on what WhatsApp Web makes available. If it is incomplete, import WhatsApp chat exports separately.
+
+## 9. Important limitations
 
 - WPPConnect is unofficial. Use a dedicated number and accept account-restriction risk.
 - Old WhatsApp history is limited to what the linked WhatsApp Web session can access. Test before relying on it.

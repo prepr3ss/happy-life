@@ -13,6 +13,10 @@ import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+import message_store
+import wppconnect_webhook
 
 BASE_DIR = Path(__file__).resolve().parent
 DASHBOARD_PATH = BASE_DIR / "dashboard.html"
@@ -20,6 +24,8 @@ FOLLOWUPS_PATH = BASE_DIR / "data" / "followups.json"
 FOLLOWUP_LOCK = threading.Lock()
 FOLLOWUP_STATUSES = {"new", "contacted", "followed_up", "not_interested", "closed"}
 MAX_FOLLOWUP_BODY = 64 * 1024
+MAX_WEBHOOK_BODY = 2 * 1024 * 1024
+WEBHOOK_SECRET = os.environ.get("WPPCONNECT_WEBHOOK_SECRET", "")
 
 if sys.stdout is None:
     sys.stdout = open(os.devnull, "w", encoding="utf-8")
@@ -150,23 +156,55 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self) -> None:
-        if self.path == "/health":
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        if path == "/health":
             self.send_json({"status": "ok", "dashboard": DASHBOARD_PATH.exists()})
             return
 
-        if self.path == "/api/followups":
+        if path == "/api/followups":
             if not self.require_auth():
                 return
             self.send_json(read_followups())
             return
 
-        if self.path == "/favicon.ico":
+        if path == "/api/conversations":
+            if not self.require_auth():
+                return
+            query = parse_qs(parsed.query)
+            try:
+                limit = int(query.get("limit", ["100"])[0])
+            except ValueError:
+                limit = 100
+            search = (query.get("search", [""])[0] or "").strip()
+            conversations = message_store.list_conversations(limit=limit, search=search)
+            self.send_json({"conversations": conversations, "count": len(conversations)})
+            return
+
+        if path.startswith("/api/conversations/"):
+            if not self.require_auth():
+                return
+            phone = unquote(path[len("/api/conversations/"):])
+            if not phone:
+                self.send_json({"error": "Phone is required."}, 400)
+                return
+            query = parse_qs(parsed.query)
+            try:
+                limit = int(query.get("limit", ["100"])[0])
+            except ValueError:
+                limit = 100
+            messages = message_store.list_messages(phone, limit=limit)
+            self.send_json({"phone": message_store.normalize_phone(phone), "messages": messages})
+            return
+
+        if path == "/favicon.ico":
             self.send_response(204)
             self.send_header("Cache-Control", "public, max-age=86400")
             self.end_headers()
             return
 
-        if self.path not in ("/", "/dashboard", "/dashboard.html"):
+        if path not in ("/", "/dashboard", "/dashboard.html"):
             self.send_text("Not found.\n", 404)
             return
 
@@ -185,7 +223,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self) -> None:
-        if self.path != "/api/followups":
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        if path == "/api/whatsapp/webhook":
+            self.handle_whatsapp_webhook(parsed)
+            return
+
+        if path != "/api/followups":
             self.send_text("Not found.\n", 404)
             return
         if not self.require_auth():
@@ -219,6 +264,53 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         self.send_json({"ok": True, "followup": entry})
 
+    def handle_whatsapp_webhook(self, parsed) -> None:
+        if WEBHOOK_SECRET:
+            token = parse_qs(parsed.query).get("token", [""])[0]
+            if not hmac.compare_digest(token, WEBHOOK_SECRET):
+                self.send_json({"error": "Invalid webhook token."}, 401)
+                return
+        elif self.client_address[0] not in ("127.0.0.1", "::1"):
+            self.send_json({"error": "Webhook is local only."}, 403)
+            return
+
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_json({"error": "Invalid Content-Length."}, 400)
+            return
+        if length <= 0:
+            self.send_json({"error": "Request body is required."}, 400)
+            return
+        if length > MAX_WEBHOOK_BODY:
+            self.send_json({"error": "Request body is too large."}, 413)
+            return
+
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self.send_json({"error": "Invalid JSON."}, 400)
+            return
+
+        messages = wppconnect_webhook.parse_webhook(payload)
+        stored = 0
+        opt_outs = 0
+        for message in messages:
+            if message_store.insert_message(message):
+                stored += 1
+            if message.get("direction") == "inbound" and wppconnect_webhook.is_opt_out(message.get("body", "")):
+                message_store.add_opt_out(message.get("phone", ""), message.get("body", ""))
+                opt_outs += 1
+
+        self.send_json(
+            {
+                "ok": True,
+                "received": len(messages),
+                "stored": stored,
+                "opt_outs": opt_outs,
+            }
+        )
+
     def do_HEAD(self) -> None:
         if self.path == "/favicon.ico":
             self.send_response(204)
@@ -242,9 +334,11 @@ def main() -> int:
     if not DASHBOARD_PATH.exists():
         print("WARNING: dashboard.html does not exist yet. Run: python build_dashboard.py", file=sys.stderr)
 
+    message_store.init_db()
     server = ThreadingHTTPServer((args.host, args.port), DashboardHandler)
     print(f"Insurance dashboard serving at http://{args.host}:{args.port}")
     print("Health check: /health")
+    print("WhatsApp webhook: /api/whatsapp/webhook")
     if auth_enabled():
         print("HTTP Basic Auth is enabled.")
     else:

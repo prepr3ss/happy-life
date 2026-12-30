@@ -8,6 +8,7 @@ Type=simple
 User=happy-life
 Group=happy-life
 WorkingDirectory=/opt/happy-life
+EnvironmentFile=-/etc/happy-life/dashboard.env
 ExecStart=/opt/happy-life/.venv/bin/python /opt/happy-life/serve.py --host 127.0.0.1 --port 8000
 Restart=always
 RestartSec=3

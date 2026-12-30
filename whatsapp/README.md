@@ -96,6 +96,28 @@ Do not call the WPPConnect send-message endpoints from the dashboard. The dashbo
 
 The API itself still exposes sending endpoints because WPPConnect Server is a general-purpose server. Keep it bound to `127.0.0.1` and do not expose it through Cloudflare Tunnel.
 
+## Python inbox
+
+`serve.py` provides:
+
+```text
+POST /api/whatsapp/webhook
+GET  /api/conversations
+GET  /api/conversations/{phone}
+```
+
+New messages are stored in `data/crm.sqlite`. Duplicate WhatsApp message IDs are ignored. STOP/berhenti messages are recorded as opt-outs.
+
+Backfill old history from WPPConnect:
+
+```bash
+python backfill_whatsapp.py --limit 10 --load-older
+```
+
+The script reads the WPPConnect secret from `WPPCONNECT_SECRET` or `SECRET_KEY`.
+
+The current WhatsApp inbox is backend-only. The conversation/recommendation dashboard UI is the next phase.
+
 ## Chromium troubleshooting
 
 If WPPConnect cannot launch Chromium:
