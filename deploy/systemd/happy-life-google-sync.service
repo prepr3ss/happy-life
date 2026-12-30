@@ -1,0 +1,11 @@
+[Unit]
+Description=Happy Life Google Sheets sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=happy-life
+Group=happy-life
+WorkingDirectory=/opt/happy-life
+ExecStart=/opt/happy-life/.venv/bin/python /opt/happy-life/build_dashboard.py --source google

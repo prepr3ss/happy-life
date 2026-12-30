@@ -8,4 +8,8 @@
 *.json text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+*.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+*.example text eol=lf
 *.ps1 text eol=crlf

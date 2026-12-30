@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Happy Life Google Sheets sync every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+Persistent=true
+Unit=happy-life-google-sync.service
+
+[Install]
+WantedBy=timers.target

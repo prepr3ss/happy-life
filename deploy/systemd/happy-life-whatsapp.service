@@ -1,0 +1,20 @@
+[Unit]
+Description=Happy Life WPPConnect (read-only WhatsApp)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=happy-life
+Group=happy-life
+WorkingDirectory=/opt/happy-life/whatsapp
+Environment=HOME=/home/happy-life
+EnvironmentFile=/etc/happy-life/whatsapp.env
+ExecStart=/opt/happy-life/whatsapp/start.sh
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+[Unit]
+Description=Cloudflare Tunnel for Happy Life
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=happy-life
+Group=happy-life
+ExecStart=/usr/local/bin/cloudflared tunnel run --token-file /etc/happy-life/cloudflared.token
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

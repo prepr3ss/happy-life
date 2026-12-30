@@ -13,6 +13,7 @@ The dashboard classifies prospects into **Hot**, **Warm**, and **Cold** using co
 - Free-text medical history classification.
 - Configurable lead scoring engine.
 - Per-prospect follow-up tracking with quick actions, right-click menu, notes, filters, and server-side persistence.
+- Read-only WPPConnect WhatsApp service scaffold for chat history and inbound message capture.
 - Single-file offline dashboard: `dashboard.html`.
 - Local HTTP server for Cloudflare Tunnel ingress: `serve.py`.
 - CSV exports for audit and follow-up.
@@ -90,6 +91,22 @@ happy-life/
     qa_dashboard.py
   cloudflared/
     config.example.yml
+  whatsapp/
+    package.json             WPPConnect Server CLI dependency
+    package-lock.json
+    .env.example
+    start.sh                 Linux launcher using Node 22.22.2
+    README.md
+    tokens/                  runtime session data (Git-ignored)
+    userDataDir/             runtime browser data (Git-ignored)
+  deploy/
+    README.md                VPS setup without Docker
+    systemd/
+      happy-life-dashboard.service
+      happy-life-whatsapp.service
+      happy-life-google-sync.service
+      happy-life-google-sync.timer
+      happy-life-cloudflared.service
 ```
 
 ## Quick start
@@ -847,6 +864,46 @@ cloudflared tunnel run allianz-dashboard
 - If Python moves, rerun the task script with `-PythonwPath "..."`.
 - The installed cloudflared version is `2026.7.1`; `2026.10.7` is available. Upgrading is optional.
 - The tunnel returns 502 if the dashboard server is not running, so keep the server task enabled.
+
+## VPS deployment without Docker
+
+The production deployment uses systemd, not Docker.
+
+Files:
+
+```text
+deploy/README.md
+deploy/systemd/happy-life-dashboard.service
+deploy/systemd/happy-life-whatsapp.service
+deploy/systemd/happy-life-google-sync.service
+deploy/systemd/happy-life-google-sync.timer
+deploy/systemd/happy-life-cloudflared.service
+```
+
+Services:
+
+| Unit | Purpose |
+|---|---|
+| `happy-life-dashboard` | Python dashboard on `127.0.0.1:8000` |
+| `happy-life-whatsapp` | WPPConnect on `127.0.0.1:21465`, read-only usage |
+| `happy-life-google-sync.timer` | Rebuilds from Google Sheets every 2 minutes |
+| `happy-life-cloudflared` | Exposes only the dashboard through Cloudflare Tunnel |
+
+WPPConnect is **not** exposed publicly. Pair WhatsApp through an SSH tunnel to the Manager UI:
+
+```bash
+ssh -L 21465:127.0.0.1:21465 happy-life@YOUR_VPS
+```
+
+Then open:
+
+```text
+http://127.0.0.1:21465/manager/
+```
+
+The WhatsApp service is read-only in this design. The dashboard does not call WPPConnect send endpoints.
+
+See `deploy/README.md` for the full VPS setup, Node 22.22.2, Chromium, secrets, and systemd installation.
 
 ## Security notes
 

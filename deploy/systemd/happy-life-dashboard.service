@@ -1,0 +1,18 @@
+[Unit]
+Description=Happy Life Dashboard Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=happy-life
+Group=happy-life
+WorkingDirectory=/opt/happy-life
+ExecStart=/opt/happy-life/.venv/bin/python /opt/happy-life/serve.py --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
